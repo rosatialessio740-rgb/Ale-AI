@@ -30,9 +30,13 @@
   <string>ALE AI turns your speech into a chat message when you ask it to listen.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>ALE AI connects to the desktop companion on your local network after you pair it.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>ALE AI uses the camera only to scan the pairing QR code from the desktop app.</string>
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsLocalNetworking</key>
+    <true/>
+    <key>NSAllowsArbitraryLoads</key>
     <true/>
   </dict>
 </dict>

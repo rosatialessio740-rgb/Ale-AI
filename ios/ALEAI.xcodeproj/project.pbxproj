@@ -11,8 +11,10 @@
 		A1E000000000000000000301 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000101 /* APIClient.swift */; };
 		A1E000000000000000000302 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000102 /* AppModel.swift */; };
 		A1E000000000000000000303 /* MascotView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000103 /* MascotView.swift */; };
-		A1E000000000000000000304 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000104 /* RootView.swift */; };
-		A1E000000000000000000305 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000105 /* Theme.swift */; };
+		A1E000000000000000000304 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000104 /* Pairing.swift */; };
+		A1E000000000000000000305 /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000105 /* QRScannerView.swift */; };
+		A1E000000000000000000306 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000106 /* RootView.swift */; };
+		A1E000000000000000000307 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000107 /* Theme.swift */; };
 		A1E000000000000000000017 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1E000000000000000000016 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
@@ -22,8 +24,10 @@
 		A1E000000000000000000101 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		A1E000000000000000000102 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		A1E000000000000000000103 /* MascotView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MascotView.swift; sourceTree = "<group>"; };
-		A1E000000000000000000104 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		A1E000000000000000000105 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		A1E000000000000000000104 /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+		A1E000000000000000000105 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
+		A1E000000000000000000106 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A1E000000000000000000107 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		A1E000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1E000000000000000000018 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -62,8 +66,10 @@
 				A1E000000000000000000101 /* APIClient.swift */,
 				A1E000000000000000000102 /* AppModel.swift */,
 				A1E000000000000000000103 /* MascotView.swift */,
-				A1E000000000000000000104 /* RootView.swift */,
-				A1E000000000000000000105 /* Theme.swift */,
+				A1E000000000000000000104 /* Pairing.swift */,
+				A1E000000000000000000105 /* QRScannerView.swift */,
+				A1E000000000000000000106 /* RootView.swift */,
+				A1E000000000000000000107 /* Theme.swift */,
 				A1E000000000000000000016 /* Assets.xcassets */,
 				A1E000000000000000000018 /* Info.plist */,
 			);
@@ -138,8 +144,10 @@
 				A1E000000000000000000301 /* APIClient.swift in Sources */,
 				A1E000000000000000000302 /* AppModel.swift in Sources */,
 				A1E000000000000000000303 /* MascotView.swift in Sources */,
-				A1E000000000000000000304 /* RootView.swift in Sources */,
-				A1E000000000000000000305 /* Theme.swift in Sources */,
+				A1E000000000000000000304 /* Pairing.swift in Sources */,
+				A1E000000000000000000305 /* QRScannerView.swift in Sources */,
+				A1E000000000000000000306 /* RootView.swift in Sources */,
+				A1E000000000000000000307 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

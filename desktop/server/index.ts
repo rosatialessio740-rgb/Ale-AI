@@ -3,6 +3,7 @@ import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { createApp } from './routes';
 import { AleRuntime } from './runtime';
+import { listLanAddresses, preferredLanHost } from './lan';
 
 const dataDir = process.env.ALE_DATA_DIR || path.join(process.cwd(), 'data');
 const runtime = new AleRuntime({
@@ -30,10 +31,19 @@ if (process.env.ALE_SERVE_STATIC === '1' && fs.existsSync(dist)) {
 }
 
 const port = Number(process.env.ALE_PORT || 47321);
-const hostname = process.env.ALE_HOST || (runtime.ui().lanPairing ? '0.0.0.0' : '127.0.0.1');
+const hostname = process.env.ALE_HOST?.trim() || '0.0.0.0';
 
 serve({ fetch: app.fetch, port, hostname }, (info) => {
+  const addresses = listLanAddresses();
+  const lan = preferredLanHost(addresses);
   console.log(`ALE AI runtime http://${info.address}:${info.port}`);
+  console.log(`ALE AI loopback http://127.0.0.1:${info.port}`);
+  if (addresses.length) {
+    console.log(`ALE AI LAN http://${lan}:${info.port}`);
+    for (const item of addresses) console.log(`ALE AI LAN candidate ${item.address} (${item.name})`);
+  } else {
+    console.log('ALE AI found no LAN IPv4 address. iPhone pairing needs Wi-Fi or Ethernet.');
+  }
 });
 
 function toArrayBuffer(bytes: Buffer): ArrayBuffer {

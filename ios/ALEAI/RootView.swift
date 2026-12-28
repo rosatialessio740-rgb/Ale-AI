@@ -130,14 +130,39 @@ struct MoreScreen: View {
         NavigationStack {
             Form {
                 Section("Pair with the desktop") {
-                    TextField("Host", text: $model.host)
+                    TextField("Computer address, URL, or QR payload", text: $model.host)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                     TextField("Port", text: $model.port)
+                        .keyboardType(.numberPad)
                     TextField("Pairing code", text: $model.pairCode)
                         .textInputAutocapitalization(.characters)
+                    Button("Scan QR code") { model.scanning = true }
                     Button("Pair") { Task { await model.pair() } }
-                    Text("Turn on local-network pairing in the desktop settings, then create a code. The iPhone and the computer must be able to reach each other.")
+                    if !model.error.isEmpty {
+                        Text(model.error).font(.footnote).foregroundStyle(.red)
+                    }
+                    Text("On Windows, create a pairing code in ALE AI Settings. Enter the LAN address shown there, such as 192.168.1.50, or scan the QR code. Allow Local Network access if iOS asks.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                }
+                .sheet(isPresented: $model.scanning) {
+                    NavigationStack {
+                        QRScannerView(
+                            onCode: { model.applyScannedCode($0) },
+                            onError: { message in
+                                model.error = message
+                                model.scanning = false
+                            }
+                        )
+                        .ignoresSafeArea()
+                        .navigationTitle("Scan pairing code")
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Close") { model.scanning = false }
+                            }
+                        }
+                    }
                 }
                 Section("Direct model") {
                     Toggle("Use a direct endpoint", isOn: $model.useDirect)

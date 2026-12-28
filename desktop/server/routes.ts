@@ -13,6 +13,7 @@ import { AleError } from './errors';
 import { OLLAMA_PRESETS, toModelStatus } from './models';
 import type { AleRuntime } from './runtime';
 import type { ExportFormat } from './documents';
+import { FIREWALL_HINT, listLanAddresses, preferredLanHost } from './lan';
 
 type AppEnv = { Variables: { actor: Actor } };
 
@@ -58,7 +59,24 @@ export function createApp(runtime: AleRuntime): Hono<AppEnv> {
     return c.json({ error: { code: 'INTERNAL', message: 'Something went wrong.' } }, 500);
   });
 
-  app.get('/api/health', (c) => c.json({ ok: true, name: 'ALE AI', version: '0.1.0' }));
+  app.use('*', async (c, next) => {
+    if (!isLoopback(c, runtime) && !runtime.ui().lanPairing) {
+      throw new AleError('LAN_DISABLED', 'iPhone pairing is off. Turn on local-network pairing in ALE AI Settings on the computer.', 403);
+    }
+    await next();
+  });
+
+  app.get('/api/health', (c) =>
+    c.json({
+      ok: true,
+      name: 'ALE AI',
+      version: '0.1.0',
+      lanPairing: runtime.ui().lanPairing,
+      addresses: listLanAddresses(),
+      host: preferredLanHost(),
+      port: Number(process.env.ALE_PORT || 47321),
+    }),
+  );
 
   app.post('/api/session/bootstrap', (c) => {
     if (!isLoopback(c, runtime)) {
@@ -73,10 +91,15 @@ export function createApp(runtime: AleRuntime): Hono<AppEnv> {
   });
 
   app.post('/api/pair/redeem', async (c) => {
-    const body = await c.req.json<{ code?: string; label?: string }>();
+    if (!isLoopback(c, runtime) && !runtime.ui().lanPairing) {
+      throw new AleError('LAN_DISABLED', 'iPhone pairing is off. Turn on local-network pairing in ALE AI Settings on the computer.', 403);
+    }
+    const body = await c.req.json<{ code?: string; pairingCode?: string; label?: string; deviceName?: string }>();
     const ip = remoteIp(c, runtime);
-    const result = runtime.auth.redeemPairCode(body.code ?? '', body.label ?? 'iPhone', ip, runtime.now());
-    return c.json(result);
+    const code = (body.code ?? body.pairingCode ?? '').trim();
+    const label = (body.label ?? body.deviceName ?? 'iPhone').trim() || 'iPhone';
+    const result = runtime.auth.redeemPairCode(code, label, ip, runtime.now());
+    return c.json({ ...result, deviceToken: result.token });
   });
 
   app.use('/api/*', async (c, next) => {
@@ -747,12 +770,19 @@ export function createApp(runtime: AleRuntime): Hono<AppEnv> {
     return c.json({ ok: true });
   });
 
+  app.get('/api/pair/info', (c) => {
+    requireUser(actorOf(c));
+    return c.json(pairInfo(runtime));
+  });
+
   app.post('/api/pair/codes', async (c) => {
     requireUser(actorOf(c));
+    if (!runtime.ui().lanPairing) runtime.saveUi({ lanPairing: true });
     const issued = runtime.auth.issuePairCode(runtime.now());
-    const payload = `aleai://pair?host=127.0.0.1&port=47321&code=${issued.code}`;
+    const info = pairInfo(runtime);
+    const payload = `aleai://pair?host=${encodeURIComponent(info.host)}&port=${info.port}&code=${encodeURIComponent(issued.code)}`;
     const qrDataUrl = await QRCode.toDataURL(payload, { margin: 1, width: 240 });
-    return c.json({ ...issued, qrDataUrl, payload });
+    return c.json({ ...issued, ...info, qrDataUrl, payload });
   });
 
   app.get('/api/audit', (c) => {
@@ -803,6 +833,19 @@ function remoteIp(c: Parameters<typeof getConnInfo>[0], runtime: AleRuntime): st
   } catch {
     return runtime.testMode ? 'test' : 'unknown';
   }
+}
+
+function pairInfo(runtime: AleRuntime) {
+  const addresses = listLanAddresses();
+  const port = Number(process.env.ALE_PORT || 47321);
+  return {
+    host: preferredLanHost(addresses),
+    port,
+    addresses,
+    lanPairing: runtime.ui().lanPairing,
+    firewallHint: FIREWALL_HINT,
+    baseUrl: `http://${preferredLanHost(addresses)}:${port}`,
+  };
 }
 
 function requireFs(file: string): ArrayBuffer {

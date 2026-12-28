@@ -189,7 +189,6 @@ fn start_runtime(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error
     command
         .arg(&script)
         .env("ALE_DATA_DIR", &data_dir)
-        .env("ALE_HOST", "127.0.0.1")
         .env("ALE_PORT", "47321")
         .current_dir(script.parent().unwrap_or(script.as_path()))
         .stdin(Stdio::null())

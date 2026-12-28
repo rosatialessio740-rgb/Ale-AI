@@ -16,9 +16,10 @@ final class AppModel: ObservableObject {
     @Published var runs: [RunItem] = []
     @Published var notifications: [NoticeItem] = []
     @Published var error = ""
-    @Published var host = UserDefaults.standard.string(forKey: "ale.host") ?? "127.0.0.1"
+    @Published var host = UserDefaults.standard.string(forKey: "ale.host") ?? ""
     @Published var port = UserDefaults.standard.string(forKey: "ale.port") ?? "47321"
     @Published var pairCode = ""
+    @Published var scanning = false
     @Published var pin = ""
     @Published var directBase = UserDefaults.standard.string(forKey: "ale.directBase") ?? ""
     @Published var directModel = UserDefaults.standard.string(forKey: "ale.directModel") ?? "qwen2.5:7b"
@@ -42,7 +43,7 @@ final class AppModel: ObservableObject {
             status = "Pair with the desktop app"
             return
         }
-        client = APIClient(baseURL: desktopURL(), token: token, pin: pin)
+        client = APIClient(baseURL: (try? desktopURL()) ?? URL(string: "http://127.0.0.1:47321")!, token: token, pin: pin)
         status = "Connected"
         await refresh()
         poll?.cancel()
@@ -54,22 +55,43 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func applyScannedCode(_ value: String) {
+        scanning = false
+        do {
+            let endpoint = try PairingInput.normalize(host: value, port: port, code: pairCode)
+            host = endpoint.host
+            port = endpoint.port
+            if let code = endpoint.code { pairCode = code }
+            error = ""
+        } catch {
+            self.error = PairingInput.message(for: error)
+        }
+    }
+
     func pair() async {
         error = ""
         do {
-            let client = APIClient(baseURL: desktopURL())
+            let endpoint = try PairingInput.normalize(host: host, port: port, code: pairCode)
+            guard let code = endpoint.code else { throw APIError(message: "Enter the pairing code from the desktop app.") }
+            host = endpoint.host
+            port = endpoint.port
+            pairCode = code
+            let client = APIClient(baseURL: endpoint.baseURL)
+            _ = try await client.request("/api/health")
             let data = try await client.request("/api/pair/redeem", method: "POST", body: [
-                "code": pairCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+                "code": code,
                 "label": "iPhone",
             ])
             let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            guard let token = object?["token"] as? String else { throw APIError(message: "Pairing did not return a token.") }
+            guard let token = (object?["token"] as? String) ?? (object?["deviceToken"] as? String) else {
+                throw APIError(message: "Pairing did not return a token.")
+            }
             UserDefaults.standard.set(token, forKey: "ale.token")
-            UserDefaults.standard.set(host, forKey: "ale.host")
-            UserDefaults.standard.set(port, forKey: "ale.port")
+            UserDefaults.standard.set(endpoint.host, forKey: "ale.host")
+            UserDefaults.standard.set(endpoint.port, forKey: "ale.port")
             await bootstrap()
         } catch {
-            self.error = error.localizedDescription
+            self.error = PairingInput.message(for: error)
             mascot = .error
         }
     }
@@ -124,7 +146,7 @@ final class AppModel: ObservableObject {
                 speak(reply)
             }
         } catch {
-            self.error = error.localizedDescription
+            self.error = PairingInput.message(for: error)
             mascot = .error
         }
         mouthOpen = 0
@@ -196,8 +218,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func desktopURL() -> URL {
-        URL(string: "http://\(host):\(port)") ?? URL(string: "http://127.0.0.1:47321")!
+    private func desktopURL() throws -> URL {
+        try PairingInput.normalize(host: host, port: port, code: pairCode).baseURL
     }
 
     private func speak(_ text: String) {

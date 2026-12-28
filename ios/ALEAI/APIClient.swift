@@ -17,8 +17,9 @@ final class APIClient {
     }
 
     func request(_ path: String, method: String = "GET", body: [String: Any]? = nil) async throws -> Data {
-        var request = URLRequest(url: baseURL.appending(path: path))
+        var request = URLRequest(url: endpoint(path))
         request.httpMethod = method
+        request.timeoutInterval = 12
         if !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if !pin.isEmpty { request.setValue(pin, forHTTPHeaderField: "X-Ale-Pin") }
         if let body {
@@ -44,8 +45,9 @@ final class APIClient {
     }
 
     func streamChat(text: String, conversationId: String?, onEvent: @escaping ([String: Any]) -> Void) async throws {
-        var request = URLRequest(url: baseURL.appending(path: "/api/chat"))
+        var request = URLRequest(url: endpoint("/api/chat"))
         request.httpMethod = "POST"
+        request.timeoutInterval = 120
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if !pin.isEmpty { request.setValue(pin, forHTTPHeaderField: "X-Ale-Pin") }
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -73,7 +75,7 @@ final class APIClient {
     }
 
     func streamDirectModel(base: URL, apiKey: String, model: String, text: String, onToken: @escaping (String) -> Void) async throws {
-        var request = URLRequest(url: base.appending(path: "/chat/completions"))
+        var request = URLRequest(url: join(base, path: "/chat/completions"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if !apiKey.isEmpty { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
@@ -97,5 +99,16 @@ final class APIClient {
                   let token = delta["content"] as? String else { continue }
             onToken(token)
         }
+    }
+
+    private func endpoint(_ path: String) -> URL {
+        join(baseURL, path: path)
+    }
+
+    private func join(_ base: URL, path: String) -> URL {
+        var root = base.absoluteString
+        if root.hasSuffix("/") { root.removeLast() }
+        let suffix = path.hasPrefix("/") ? path : "/\(path)"
+        return URL(string: root + suffix) ?? base
     }
 }

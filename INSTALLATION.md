@@ -46,9 +46,9 @@ The macOS workflow builds an unsigned archive and packages `ALE-AI-unsigned.ipa`
 
 To connect the phone to the Windows app:
 
-1. In desktop Settings, allow iPhone pairing on the local network and restart ALE AI.
-2. Create a pairing code.
-3. On the iPhone, enter the computer's local address, port `47321`, and the code.
+1. In desktop Settings, create a pairing code. ALE AI turns on local-network pairing immediately and shows the computer's LAN address.
+2. If Windows Firewall asks, allow ALE AI / Node.js on Private networks, or allow inbound TCP port `47321`.
+3. On the iPhone, scan the QR code or enter the computer address, port `47321`, and the pairing code.
 
 The phone can also talk directly to an Ollama or OpenAI-compatible endpoint. Direct mode does not use the desktop permission system.
 

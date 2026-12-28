@@ -1413,7 +1413,8 @@ function SettingsView({ lang, meta, reduced, onSaved }: { lang: Language; meta: 
   const [memory, setMemory] = useState<MemoryEntry[]>([]);
   const [memoryDraft, setMemoryDraft] = useState('');
   const [preview, setPreview] = useState<MascotState>('idle');
-  const [pair, setPair] = useState<{ code: string; qrDataUrl: string; expiresAt: string } | null>(null);
+  const [pair, setPair] = useState<{ code: string; qrDataUrl: string; expiresAt: string; host?: string; port?: number; addresses?: Array<{ name: string; address: string }>; firewallHint?: string; baseUrl?: string } | null>(null);
+  const [pairInfo, setPairInfo] = useState<{ host: string; port: number; addresses: Array<{ name: string; address: string }>; firewallHint: string; lanPairing: boolean } | null>(null);
   const [docs, setDocs] = useState<DocumentRecord[]>([]);
   const [docTitle, setDocTitle] = useState('ALE note');
   const [docBody, setDocBody] = useState('Created with ALE AI.');
@@ -1427,7 +1428,8 @@ function SettingsView({ lang, meta, reduced, onSaved }: { lang: Language; meta: 
     void api<ModelStatus>('/api/models/status').then(setStatus);
     void api<MemoryEntry[]>('/api/memory').then(setMemory);
     void api<DocumentRecord[]>('/api/documents').then(setDocs);
-  }, [meta.model]);
+    void api<{ host: string; port: number; addresses: Array<{ name: string; address: string }>; firewallHint: string; lanPairing: boolean }>('/api/pair/info').then(setPairInfo).catch(() => setPairInfo(null));
+  }, [meta.model, meta.ui.lanPairing]);
 
   const savedKey = useMemo(() => {
     if (keyName === 'openai_api_key') return meta.secrets.openai;
@@ -1459,7 +1461,7 @@ function SettingsView({ lang, meta, reduced, onSaved }: { lang: Language; meta: 
         </label>
         <label className="check-row">
           <input type="checkbox" checked={meta.ui.lanPairing} onChange={(event) => void api('/api/settings/ui', { method: 'PUT', body: JSON.stringify({ lanPairing: event.target.checked }) }).then(onSaved)} />
-          Allow iPhone pairing on the local network (restart ALE AI after changing this)
+          Allow iPhone pairing on the local network
         </label>
       </div>
       <div className="card stack">
@@ -1476,6 +1478,16 @@ function SettingsView({ lang, meta, reduced, onSaved }: { lang: Language; meta: 
         </label>
         <label>Ollama URL<input value={model.ollamaUrl} onChange={(event) => setModel({ ...model, ollamaUrl: event.target.value })} /></label>
         <label>Ollama model<input value={model.ollamaModel} onChange={(event) => setModel({ ...model, ollamaModel: event.target.value })} /></label>
+        {status?.models?.length ? (
+          <div className="row">
+            {status.models.map((name) => (
+              <button key={name} className="btn-secondary" onClick={() => setModel({ ...model, provider: 'ollama', ollamaModel: name })}>
+                {name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <button className="btn-secondary" onClick={() => void api<ModelStatus>('/api/models/status').then(setStatus)}>Refresh installed models</button>
         <label>Context tokens<input type="number" value={model.ollamaNumCtx} onChange={(event) => setModel({ ...model, ollamaNumCtx: Number(event.target.value) })} /></label>
         <label>GPU layers<input type="number" value={model.ollamaNumGpu} onChange={(event) => setModel({ ...model, ollamaNumGpu: Number(event.target.value) })} /></label>
         <p className="small muted">{t(lang, 'settings.presets')}</p>
@@ -1558,10 +1570,22 @@ function SettingsView({ lang, meta, reduced, onSaved }: { lang: Language; meta: 
       </div>
       <div className="card stack">
         <h2>{t(lang, 'pair.title')}</h2>
-        <button className="btn" onClick={() => void api<{ code: string; qrDataUrl: string; expiresAt: string }>('/api/pair/codes', { method: 'POST' }).then(setPair)}>{t(lang, 'pair.make')}</button>
+        <p className="muted">Creating a code turns on local-network pairing immediately. No restart is needed.</p>
+        {pairInfo ? (
+          <>
+            <p>iPhone address: <strong>{pairInfo.host}:{pairInfo.port}</strong></p>
+            {pairInfo.addresses.length > 1 ? (
+              <p className="small muted">Other addresses: {pairInfo.addresses.map((item) => `${item.address} (${item.name})`).join(', ')}</p>
+            ) : null}
+            {pairInfo.addresses.length === 0 ? <p className="banner">No Wi-Fi or Ethernet IPv4 address was found. Connect this computer to the same network as the iPhone.</p> : null}
+            <p className="small muted">{pairInfo.firewallHint}</p>
+          </>
+        ) : null}
+        <button className="btn" onClick={() => void api<{ code: string; qrDataUrl: string; expiresAt: string; host?: string; port?: number; addresses?: Array<{ name: string; address: string }>; firewallHint?: string; baseUrl?: string }>('/api/pair/codes', { method: 'POST' }).then((created) => { setPair(created); void onSaved(); })}>{t(lang, 'pair.make')}</button>
         {pair ? (
           <>
             <p>Code {pair.code}. Expires {new Date(pair.expiresAt).toLocaleTimeString()}.</p>
+            {pair.baseUrl ? <p>On the iPhone, use {pair.baseUrl} or scan this QR code.</p> : null}
             <img src={pair.qrDataUrl} alt="Pairing QR code" width={180} height={180} />
           </>
         ) : null}
