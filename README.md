@@ -56,6 +56,6 @@ cargo check --manifest-path desktop/src-tauri/Cargo.toml
 
 `ALE-AI-Setup.exe` is produced by the Windows workflow on `windows-latest`. It is not built on Linux.
 
-`ALE-AI-unsigned.ipa` is produced by the iOS workflow on `macos-latest`. It is unsigned. Sign it with your own Apple credentials before installing it on an iPhone.
+`ALE-AI-unsigned.ipa` is produced by the iOS workflow on `macos-26-intel`. It is unsigned. Sign it with your own Apple credentials before installing it on an iPhone.
 
 See [INSTALLATION.md](INSTALLATION.md), [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md), and [USER_GUIDE.md](USER_GUIDE.md).

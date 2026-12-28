@@ -8,9 +8,22 @@ on:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
+      - name: Verify the macOS 26 Intel toolchain
+        run: |
+          set -euo pipefail
+          uname -a
+          test "$(uname -m)" = "x86_64"
+          # GitHub Intel images install Homebrew in /usr/local; this workflow uses the image tools on PATH.
+          command -v python3
+          command -v xcodebuild
+          command -v zip
+          command -v unzip
+          python3 --version
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Generate the SwiftUI Xcode project
         run: python3 ios/scripts/generate-xcodeproj.py
       - name: Build the unsigned app
