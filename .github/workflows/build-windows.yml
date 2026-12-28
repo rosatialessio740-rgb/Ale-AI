@@ -1,0 +1,46 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate icons
+        run: npm run icons
+      - name: Bundle the Node runtime used by the installer
+        shell: pwsh
+        run: |
+          $node = (Get-Command node).Source
+          Copy-Item $node "desktop/src-tauri/resources/node.exe" -Force
+      - name: Build the Tauri installer
+        working-directory: desktop
+        run: npm run tauri -- build --bundles nsis
+      - name: Collect ALE-AI-Setup.exe
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem -Path "desktop/src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $setup) { throw "NSIS installer was not produced." }
+          New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
+          Copy-Item $setup.FullName "artifacts/ALE-AI-Setup.exe"
+          Get-Item "artifacts/ALE-AI-Setup.exe" | Format-List Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ALE-AI-Setup
+          path: artifacts/ALE-AI-Setup.exe
+          if-no-files-found: error
