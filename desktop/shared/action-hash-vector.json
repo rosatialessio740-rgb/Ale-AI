@@ -1,0 +1,16 @@
+[
+  {
+    "actionType": "modify_file",
+    "target": "notes/hello.md",
+    "files": ["notes/hello.md"],
+    "payloadCanonical": "{\"content\":\"hello\",\"path\":\"notes/hello.md\"}",
+    "sha256": "ffa1e545bb390b0de38295c58d1272e4c68fc41134f1b4f209fb0f9724319916"
+  },
+  {
+    "actionType": "create_file",
+    "target": "Notes/Groceries.md",
+    "files": ["Notes/Groceries.md"],
+    "payloadCanonical": "{\"content\":\"milk\",\"path\":\"Notes/Groceries.md\"}",
+    "sha256": "c1b9d34df930df1429d48886b50a7996c0efc6d4ea7c35889a0166c4ad9727fd"
+  }
+]

@@ -1,0 +1,29 @@
+[package]
+name = "ale-ai"
+version = "0.1.0"
+description = "ALE AI desktop shell"
+authors = ["ALE AI"]
+edition = "2021"
+
+[lib]
+name = "ale_ai_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+ale-core = { path = "ale-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

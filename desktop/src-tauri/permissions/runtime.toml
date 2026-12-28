@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-runtime-url"
+description = "Allows the desktop UI to read the local ALE AI runtime URL."
+commands.allow = ["runtime_url"]
+
+[[permission]]
+identifier = "allow-runtime-status"
+description = "Allows the desktop UI to read local runtime startup diagnostics."
+commands.allow = ["runtime_status"]

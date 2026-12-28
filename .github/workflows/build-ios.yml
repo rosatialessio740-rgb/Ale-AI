@@ -1,0 +1,63 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [main, "cursor/**", "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the macOS 26 Intel toolchain
+        run: |
+          set -euo pipefail
+          uname -a
+          test "$(uname -m)" = "x86_64"
+          # GitHub Intel images install Homebrew in /usr/local; this workflow uses the image tools on PATH.
+          command -v python3
+          command -v xcodebuild
+          command -v zip
+          command -v unzip
+          python3 --version
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Generate the SwiftUI Xcode project
+        run: python3 ios/scripts/generate-xcodeproj.py
+      - name: Build the unsigned app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/ALEAI.xcodeproj \
+            -scheme ALEAI \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package ALE-AI-unsigned.ipa
+        run: |
+          set -euo pipefail
+          APP=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "The iOS app bundle was not produced."
+            ls -la ios/build/Build/Products/Release-iphoneos || true
+            exit 1
+          fi
+          rm -rf ios/ipa
+          mkdir -p ios/ipa/Payload
+          cp -R "$APP" ios/ipa/Payload/ALEAI.app
+          (cd ios/ipa && zip -qry ../ALE-AI-unsigned.ipa Payload)
+          test -f ios/ALE-AI-unsigned.ipa
+          unzip -l ios/ALE-AI-unsigned.ipa | grep -q "Payload/ALEAI.app/"
+          ls -l ios/ALE-AI-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ALE-AI-unsigned-ipa
+          path: ios/ALE-AI-unsigned.ipa
+          if-no-files-found: error
