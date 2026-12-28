@@ -24,11 +24,21 @@ export function createApp(runtime: AleRuntime): Hono<AppEnv> {
     cors({
       origin: (origin) => {
         if (!origin) return origin;
+        const allowed = new Set([
+          'http://tauri.localhost',
+          'https://tauri.localhost',
+          'tauri://localhost',
+          'http://localhost:1420',
+          'http://127.0.0.1:1420',
+          'http://127.0.0.1:47321',
+        ]);
         if (
+          allowed.has(origin) ||
           origin.startsWith('http://localhost') ||
           origin.startsWith('http://127.0.0.1') ||
           origin.startsWith('tauri://') ||
-          origin === 'http://tauri.localhost' ||
+          origin.startsWith('http://tauri.localhost') ||
+          origin.startsWith('https://tauri.localhost') ||
           origin.endsWith('.tauri.localhost')
         ) {
           return origin;

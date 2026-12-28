@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "concurrently -k -n runtime,ui \"tsx watch server/index.ts\" \"vite --port 1420 --strictPort\"",
     "build": "vite build && npm run bundle:server",
-    "bundle:server": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist-server/index.js --external:playwright --banner:js=\"import { createRequire as __aleCreateRequire } from 'node:module'; const require = __aleCreateRequire(import.meta.url);\"",
-    "start": "node dist-server/index.js",
-    "preview": "ALE_SERVE_STATIC=1 node dist-server/index.js",
+    "bundle:server": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist-server/index.mjs --external:playwright --banner:js=\"import { createRequire as __aleCreateRequire } from 'node:module'; const require = __aleCreateRequire(import.meta.url);\"",
+    "start": "node dist-server/index.mjs",
+    "preview": "ALE_SERVE_STATIC=1 node dist-server/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

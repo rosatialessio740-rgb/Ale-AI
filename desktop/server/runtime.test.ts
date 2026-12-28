@@ -332,6 +332,30 @@ describe('http boundary', () => {
     expect(body.status).toBe('approved');
   });
 
+  it('allows Tauri and local desktop origins through CORS preflight', async () => {
+    const runtime = makeRuntime();
+    const app = createApp(runtime);
+    for (const origin of [
+      'http://tauri.localhost',
+      'https://tauri.localhost',
+      'tauri://localhost',
+      'http://localhost:1420',
+      'http://127.0.0.1:1420',
+      'http://127.0.0.1:47321',
+    ]) {
+      const response = await app.request('/api/session/bootstrap', {
+        method: 'OPTIONS',
+        headers: {
+          origin,
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'authorization,content-type,x-ale-pin',
+        },
+      });
+      expect(response.status).toBe(204);
+      expect(response.headers.get('access-control-allow-origin')).toBe(origin);
+    }
+  });
+
   it('pairs a device once and rejects a reused code', async () => {
     const runtime = makeRuntime();
     const app = createApp(runtime);

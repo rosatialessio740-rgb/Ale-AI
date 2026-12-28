@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { MASCOT_STATES, type AgentRun, type AgeProfile, type AppNotification, type BrowserState, type ChatMessage, type ConnectorInfo, type Conversation, type DocumentRecord, type Goal, type GuardianPublic, type JobRecord, type Language, type MascotState, type MemoryEntry, type ModelSettings, type ModelStatus, type OllamaPreset, type PermissionRequest, type PermissionRule, type Reminder, type SpaceBlock, type SpaceDef, type SpaceRecord, type SpaceTemplate, type ThemeName, type UiSettings } from '../shared/types';
-import { api, apiBlob, ApiError, eventsUrl, setPin, setToken, streamChat } from './api';
+import { api, apiBlob, ApiError, eventsUrl, runtimeDiagnostic, setPin, setToken, streamChat, waitForRuntime } from './api';
 import { t } from './i18n';
 import { Mascot } from './mascot/Mascot';
 
@@ -66,6 +66,7 @@ export function App() {
     let closed = false;
     (async () => {
       try {
+        await waitForRuntime();
         const boot = await api<{ token: string; setupComplete: boolean; guardian: GuardianPublic; ui: UiSettings }>(
           '/api/session/bootstrap',
           { method: 'POST' },
@@ -98,7 +99,11 @@ export function App() {
           });
         }
       } catch (err) {
-        if (!closed) setBootError(err instanceof Error ? err.message : 'ALE AI could not start.');
+        if (!closed) {
+          const detail = err instanceof Error ? err.message : 'ALE AI could not start.';
+          const diagnostic = await runtimeDiagnostic();
+          setBootError(diagnostic && !detail.includes(diagnostic) ? `${detail} ${diagnostic}` : detail);
+        }
       } finally {
         if (!closed) setBooting(false);
       }

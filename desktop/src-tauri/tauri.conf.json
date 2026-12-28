@@ -35,7 +35,7 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../dist-server/index.js": "runtime/index.js",
+      "../dist-server/index.mjs": "runtime/index.mjs",
       "resources/node.exe": "runtime/node.exe"
     },
     "windows": {

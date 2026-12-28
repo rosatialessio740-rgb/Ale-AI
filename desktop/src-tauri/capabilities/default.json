@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "ALE AI desktop window",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "allow-runtime-url", "allow-runtime-status"]
 }

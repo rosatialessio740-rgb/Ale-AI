@@ -92,7 +92,7 @@ const en: Record<string, string> = {
   'notifications.read': 'Mark all read',
   'agent.empty': 'No agent runs yet.',
   'model.offline': 'Model offline',
-  'boot': 'Starting ALE AI…',
+  'boot': 'Starting ALE AI local runtime…',
   'pair.title': 'Pair an iPhone',
   'pair.make': 'Create pairing code',
 };
@@ -189,7 +189,7 @@ const it: Record<string, string> = {
   'notifications.read': 'Segna tutte come lette',
   'agent.empty': 'Nessuna attività ancora.',
   'model.offline': 'Modello offline',
-  'boot': 'Avvio di ALE AI…',
+  'boot': 'Avvio del runtime locale di ALE AI…',
   'pair.title': 'Abbina un iPhone',
   'pair.make': 'Crea codice di abbinamento',
 };
