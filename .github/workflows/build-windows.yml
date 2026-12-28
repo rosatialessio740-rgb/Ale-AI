@@ -2,16 +2,13 @@ name: Build Windows
 
 on:
   push:
-    branches: [main, "cursor/**"]
+    branches: [main, "cursor/**", "feature/**"]
   pull_request:
   workflow_dispatch:
 
 jobs:
   windows:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: .
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,22 +20,45 @@ jobs:
         run: npm ci
       - name: Generate icons
         run: npm run icons
-      - name: Bundle the Node runtime used by the installer
+      - name: Download and bundle the Windows Node runtime
         shell: pwsh
         run: |
-          $node = (Get-Command node).Source
-          Copy-Item $node "desktop/src-tauri/resources/node.exe" -Force
+          $ErrorActionPreference = "Stop"
+          $version = (node -p "process.versions.node").Trim()
+          $zipName = "node-v$version-win-x64.zip"
+          $url = "https://nodejs.org/dist/v$version/$zipName"
+          $work = Join-Path $env:RUNNER_TEMP "ale-node"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          $zipPath = Join-Path $work $zipName
+          Write-Host "Downloading $url"
+          Invoke-WebRequest -Uri $url -OutFile $zipPath
+          Expand-Archive -Path $zipPath -DestinationPath $work -Force
+          $downloaded = Get-ChildItem -Path $work -Recurse -Filter "node.exe" | Select-Object -First 1
+          if (-not $downloaded) { throw "The official Windows Node archive did not contain node.exe." }
+          $destDir = "desktop/src-tauri/resources"
+          New-Item -ItemType Directory -Force -Path $destDir | Out-Null
+          $dest = Join-Path $destDir "node.exe"
+          Copy-Item $downloaded.FullName $dest -Force
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $dest))
+          if ($bytes.Length -lt 1MB) { throw "Bundled node.exe is too small to be the real Windows Node runtime ($($bytes.Length) bytes)." }
+          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Bundled node.exe is not a Windows PE executable." }
+          Get-Item $dest | Format-List FullName, Length
       - name: Build the Tauri installer
         working-directory: desktop
         run: npm run tauri -- build --bundles nsis
-      - name: Collect ALE-AI-Setup.exe
+      - name: Collect and verify ALE-AI-Setup.exe
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           $setup = Get-ChildItem -Path "desktop/src-tauri/target/release/bundle/nsis" -Filter "*-setup.exe" | Select-Object -First 1
           if (-not $setup) { throw "NSIS installer was not produced." }
           New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
-          Copy-Item $setup.FullName "artifacts/ALE-AI-Setup.exe"
-          Get-Item "artifacts/ALE-AI-Setup.exe" | Format-List Name, Length
+          Copy-Item $setup.FullName "artifacts/ALE-AI-Setup.exe" -Force
+          $artifact = Get-Item "artifacts/ALE-AI-Setup.exe"
+          if ($artifact.Length -lt 1MB) { throw "ALE-AI-Setup.exe is too small to be a real installer ($($artifact.Length) bytes)." }
+          $header = [System.IO.File]::ReadAllBytes($artifact.FullName)[0..1]
+          if ($header[0] -ne 0x4D -or $header[1] -ne 0x5A) { throw "ALE-AI-Setup.exe is not a Windows PE executable." }
+          $artifact | Format-List Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: ALE-AI-Setup

@@ -2,7 +2,7 @@ name: Build iOS
 
 on:
   push:
-    branches: [main, "cursor/**"]
+    branches: [main, "cursor/**", "feature/**"]
   pull_request:
   workflow_dispatch:
 
@@ -11,8 +11,11 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Generate the SwiftUI Xcode project
+        run: python3 ios/scripts/generate-xcodeproj.py
       - name: Build the unsigned app
         run: |
+          set -euo pipefail
           xcodebuild \
             -project ios/ALEAI.xcodeproj \
             -scheme ALEAI \
@@ -26,16 +29,19 @@ jobs:
             build
       - name: Package ALE-AI-unsigned.ipa
         run: |
-          APP=$(find ios/build/Build/Products/Release-iphoneos -name "ALE AI.app" -maxdepth 1 | head -n 1)
+          set -euo pipefail
+          APP=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
           if [ -z "$APP" ]; then
             echo "The iOS app bundle was not produced."
+            ls -la ios/build/Build/Products/Release-iphoneos || true
             exit 1
           fi
           rm -rf ios/ipa
           mkdir -p ios/ipa/Payload
-          cp -R "$APP" ios/ipa/Payload/
+          cp -R "$APP" ios/ipa/Payload/ALEAI.app
           (cd ios/ipa && zip -qry ../ALE-AI-unsigned.ipa Payload)
           test -f ios/ALE-AI-unsigned.ipa
+          unzip -l ios/ALE-AI-unsigned.ipa | grep -q "Payload/ALEAI.app/"
           ls -l ios/ALE-AI-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
