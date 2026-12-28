@@ -1,0 +1,52 @@
+{
+  "name": "ale-ai-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n runtime,ui \"tsx watch server/index.ts\" \"vite --port 1420 --strictPort\"",
+    "build": "vite build && npm run bundle:server",
+    "bundle:server": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist-server/index.js --external:playwright --banner:js=\"import { createRequire as __aleCreateRequire } from 'node:module'; const require = __aleCreateRequire(import.meta.url);\"",
+    "start": "node dist-server/index.js",
+    "preview": "ALE_SERVE_STATIC=1 node dist-server/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "tauri": "tauri",
+    "icons": "tsx scripts/generate-icons.ts"
+  },
+  "dependencies": {
+    "@fontsource/nunito": "^5.2.5",
+    "@fontsource/outfit": "^5.2.5",
+    "@hono/node-server": "^1.13.8",
+    "docx": "^9.1.0",
+    "fflate": "^0.8.2",
+    "hono": "^4.6.14",
+    "imapflow": "^1.0.164",
+    "nodemailer": "^6.9.16",
+    "pdf-lib": "^1.17.1",
+    "playwright": "^1.49.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "unpdf": "^0.12.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@tauri-apps/cli": "^2.2.0",
+    "@types/node": "^22.10.2",
+    "@types/nodemailer": "^6.4.17",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.0",
+    "esbuild": "^0.24.2",
+    "png-to-ico": "^2.1.8",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
+  }
+}

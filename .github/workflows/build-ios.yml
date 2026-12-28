@@ -1,0 +1,44 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the unsigned app
+        run: |
+          xcodebuild \
+            -project ios/ALEAI.xcodeproj \
+            -scheme ALEAI \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package ALE-AI-unsigned.ipa
+        run: |
+          APP=$(find ios/build/Build/Products/Release-iphoneos -name "ALE AI.app" -maxdepth 1 | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "The iOS app bundle was not produced."
+            exit 1
+          fi
+          rm -rf ios/ipa
+          mkdir -p ios/ipa/Payload
+          cp -R "$APP" ios/ipa/Payload/
+          (cd ios/ipa && zip -qry ../ALE-AI-unsigned.ipa Payload)
+          test -f ios/ALE-AI-unsigned.ipa
+          ls -l ios/ALE-AI-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ALE-AI-unsigned-ipa
+          path: ios/ALE-AI-unsigned.ipa
+          if-no-files-found: error

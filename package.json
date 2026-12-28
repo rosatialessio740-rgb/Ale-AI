@@ -1,0 +1,21 @@
+{
+  "name": "ale-ai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ALE AI — Your personal AI companion.",
+  "workspaces": [
+    "desktop"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w ale-ai-desktop",
+    "build": "npm run build -w ale-ai-desktop",
+    "test": "npm run test -w ale-ai-desktop",
+    "typecheck": "npm run typecheck -w ale-ai-desktop",
+    "start": "npm run start -w ale-ai-desktop",
+    "preview": "npm run preview -w ale-ai-desktop",
+    "icons": "npm run icons -w ale-ai-desktop"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
