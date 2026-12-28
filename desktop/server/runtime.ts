@@ -58,7 +58,7 @@ export class AleRuntime {
   stopGeneration = 0;
   private timer: NodeJS.Timeout | null = null;
   private masterKey: Buffer;
-  private fetchImpl: typeof fetch;
+  readonly fetchImpl: typeof fetch;
 
   constructor(options: RuntimeOptions) {
     this.dataDir = options.dataDir;

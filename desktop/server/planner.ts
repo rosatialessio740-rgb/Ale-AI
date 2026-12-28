@@ -6,6 +6,8 @@ import type { GuardianService } from './guardian';
 import type { ModelClient, ModelMessage } from './models';
 import { randomId } from './secrets';
 import { TOOL_DOCS, TOOL_NAMES, validateToolArgs } from './tools';
+import { extractWebsiteTarget, normalizeWebsite, searchQuery } from './urls';
+import { looksLikeAppName, resolveAppName } from './apps';
 
 export interface PlanResult {
   reply: string;
@@ -32,9 +34,10 @@ const planSchema = z.object({
 });
 
 export function looksLikeTask(text: string): boolean {
-  return /\b(create|make|build|export|remind|schedule|write|open|search|compare|summarize|add a goal|save|generate|draft|track|browse|delete|run|send|organize|draw|crea|fammi|ricordami|esporta|apri)\b/i.test(
+  if (planLocally(text, 'en')?.steps.length) return true;
+  return /\b(create|make|build|export|remind|schedule|write|open|search|compare|summarize|add a goal|save|generate|draft|track|browse|delete|run|send|organize|draw|crea|fammi|ricordami|esporta|apri|vai|cerca|trova|mostra|elenca|scrivi|salva|genera|avvia|lancia|fai)\b/i.test(
     text,
-  );
+  ) || Boolean(extractWebsiteTarget(text) && /\b(apri|open|vai|go|browse)\b/i.test(text));
 }
 
 export function guidanceText(lang: Language, modelDetail: string): string {
@@ -119,9 +122,11 @@ export function planLocally(text: string, lang: Language): PlanResult | null {
     });
   }
 
-  const file = trimmed.match(/^(?:create|write|make)(?: a)? (?:markdown |text )?file (?:called |named )?([A-Za-z0-9_./-]+)(?: with (?:content |text )?([\s\S]+))?$/i);
+  const file =
+    trimmed.match(/^(?:create|write|make)(?: a)? (?:markdown |text )?file (?:called |named )?([A-Za-z0-9_./-]+)(?: with (?:content |text )?([\s\S]+))?$/i) ||
+    trimmed.match(/^(?:crea|scrivi|fammi)(?: un)? file (?:chiamato |di nome )?([A-Za-z0-9_./-]+)(?: con (?:contenuto |testo )?([\s\S]+))?$/i);
   if (file) {
-    return stepPlan("I'll write the file after you approve it.", {
+    return stepPlan(lang === 'it' ? 'Scriverò il file dopo la tua approvazione.' : "I'll write the file after you approve it.", {
       tool: 'file.write',
       args: { path: file[1], content: file[2]?.trim() || '' },
       description: `Write ${file[1]}`,
@@ -130,10 +135,12 @@ export function planLocally(text: string, lang: Language): PlanResult | null {
     });
   }
 
-  const exported = trimmed.match(/^export(?: a| an)? (pdf|markdown|csv|spreadsheet|presentation|docx|slides)(?: about| on| named)?\s+([\s\S]+)$/i);
+  const exported =
+    trimmed.match(/^export(?: a| an)? (pdf|markdown|csv|spreadsheet|presentation|docx|slides)(?: about| on| named)?\s+([\s\S]+)$/i) ||
+    trimmed.match(/^(?:fammi|crea|esporta)(?: un| una)? (pdf|markdown|csv|docx|documento)(?: su| di| chiamato)?\s+([\s\S]+)$/i);
   if (exported) {
-    const format = normalizeFormat(exported[1]);
-    return stepPlan("I'll export the document after you approve it.", {
+    const format = normalizeFormat(exported[1] === 'documento' ? 'pdf' : exported[1]);
+    return stepPlan(lang === 'it' ? 'Esporto il documento dopo la tua approvazione.' : "I'll export the document after you approve it.", {
       tool: 'document.export',
       args: { format, title: exported[2].trim().slice(0, 80), body: exported[2].trim() },
       description: `Export a ${format} about ${exported[2].trim().slice(0, 60)}`,
@@ -153,15 +160,65 @@ export function planLocally(text: string, lang: Language): PlanResult | null {
     });
   }
 
-  const open = trimmed.match(/^(?:open|browse|apri)\s+(https?:\/\/\S+)/i);
-  if (open) {
-    return stepPlan("I'll open the page after you approve it.", {
-      tool: 'browser.open',
-      args: { url: open[1] },
-      description: `Open ${open[1]}`,
-      reason: 'You asked ALE AI to open this page.',
-      consequences: 'ALE AI fetches the page in its isolated browser session.',
+  const query = searchQuery(trimmed);
+  if (query) {
+    return stepPlan(lang === 'it' ? 'Cercherò sul web dopo la tua approvazione.' : "I'll search the web after you approve it.", {
+      tool: 'web.search',
+      args: { query },
+      description: `Search the web for ${query}`,
+      reason: 'You asked ALE AI to search the web.',
+      consequences: 'ALE AI sends this search to DuckDuckGo and shows the returned titles and links.',
     });
+  }
+
+  if (/\b(quali finestre|finestre aperte|app aperte|list windows|open windows|what windows)\b/i.test(trimmed)) {
+    return stepPlan(lang === 'it' ? 'Elenco le finestre aperte dopo la tua approvazione.' : "I'll list open windows after you approve it.", {
+      tool: 'windows.list',
+      args: {},
+      description: 'List open windows',
+      reason: 'You asked which windows are open.',
+      consequences: 'ALE AI reads the titles of open windows.',
+    });
+  }
+
+  const appRequest = trimmed.match(/^(?:open|launch|start|apri|avvia|lancia)\s+(.+)$/i);
+  if (appRequest) {
+    const target = appRequest[1].replace(/[.?!]+$/g, '').trim();
+    if (looksLikeAppName(target) || /^(notepad|calc|explorer|chrome|edge|msedge|spotify|code|vscode|paint|cmd|powershell)$/i.test(target)) {
+      const name = resolveAppName(target);
+      return stepPlan(lang === 'it' ? `Aprirò ${name} dopo la tua approvazione.` : `I'll open ${name} after you approve it.`, {
+        tool: 'app.open',
+        args: { name: target },
+        description: `Open ${name}`,
+        reason: 'You asked ALE AI to open this application.',
+        consequences: 'This starts an application on this computer after approval.',
+      });
+    }
+    try {
+      const url = extractWebsiteTarget(target) ?? normalizeWebsite(target);
+      return stepPlan(lang === 'it' ? `Aprirò ${url} dopo la tua approvazione.` : `I'll open ${url} after you approve it.`, {
+        tool: 'browser.open',
+        args: { url },
+        description: `Open ${url}`,
+        reason: 'You asked ALE AI to open this website.',
+        consequences: 'ALE AI loads the page and, on Windows, opens it in the default browser after approval.',
+      });
+    } catch {
+      // Fall through to the model planner for unknown targets.
+    }
+  }
+
+  if (/\b(vai su|go to|visita)\b/i.test(trimmed)) {
+    const url = extractWebsiteTarget(trimmed);
+    if (url) {
+      return stepPlan(lang === 'it' ? `Aprirò ${url} dopo la tua approvazione.` : `I'll open ${url} after you approve it.`, {
+        tool: 'browser.open',
+        args: { url },
+        description: `Open ${url}`,
+        reason: 'You asked ALE AI to open this website.',
+        consequences: 'ALE AI loads the page and, on Windows, opens it in the default browser after approval.',
+      });
+    }
   }
 
   const summary = trimmed.match(/^summarize(?: file)?\s+([A-Za-z0-9_./-]+)$/i);
@@ -206,12 +263,19 @@ export async function createPlan(input: {
     return { reply: safety.explanation, clarifyingQuestion: null, steps: [], kind: 'safety' };
   }
 
+  const localFirst = planLocally(input.text, lang);
+  if (localFirst?.steps.length) return localFirst;
+
   const availability = await input.model.available();
   const usable = availability.ok && (availability.provider !== 'ollama' || availability.selectedInstalled);
   if (usable) {
     try {
       const raw = await input.model.complete(plannerMessages(input.text, input.history, input.memory, lang), input.signal);
-      return parseModelPlan(raw);
+      const planned = parseModelPlan(raw);
+      if (planned.steps.length || planned.clarifyingQuestion) return planned;
+      const local = planLocally(input.text, lang);
+      if (local) return local;
+      return planned;
     } catch (error) {
       const local = planLocally(input.text, lang);
       if (local) return local;
@@ -287,12 +351,16 @@ export function parseModelPlan(raw: string): PlanResult {
 
 function plannerMessages(text: string, history: ModelMessage[], memory: string, lang: Language): ModelMessage[] {
   const system = [
-    'You are ALE, a personal AI companion. Reply in the user\'s language.',
+    'You are ALE, a personal AI companion with real local tools. Reply in the user\'s language.',
+    'You CAN open websites, search the web, open Windows apps, manage workspace files, and create documents, spaces, and goals.',
+    'Every action needs user approval in the Always Ask window. Never claim you cannot open sites or use the computer.',
     'You cannot change permissions, guardian settings, or complete purchases.',
     'Return JSON only with this shape:',
     '{"reply":"string","clarifyingQuestion":null,"steps":[{"tool":"name","args":{},"description":"","reason":"","consequences":""}]}',
+    'If the user asks to open a site, search, open an app, or create a file, steps must contain the matching tool.',
     'If the user is only chatting, steps must be [] and reply is your answer.',
     'If required details are missing, set clarifyingQuestion and leave steps empty.',
+    'Normalize websites: youtube -> https://www.youtube.com, google.com -> https://google.com.',
     'Use only these tools:',
     TOOL_DOCS,
     memory ? `User memory:\n${memory}` : '',

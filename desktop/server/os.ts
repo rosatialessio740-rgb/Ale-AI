@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolveAppName } from './apps';
 import { AleError } from './errors';
 import type { Workspace } from './workspace';
 
@@ -50,7 +51,8 @@ export class OsGateway {
   }
 
   async openApp(name: string): Promise<OsResult> {
-    this.validateAppName(name);
+    const resolved = resolveAppName(name);
+    this.validateAppName(resolved);
     if (process.platform !== 'win32') {
       return {
         ok: false,
@@ -58,8 +60,23 @@ export class OsGateway {
         message: 'Opening desktop applications is available in the Windows app. Nothing was launched.',
       };
     }
-    await spawnDetached(name, []);
-    return { ok: true, code: 'STARTED', message: `Started ${name}.` };
+    await spawnDetached('cmd.exe', ['/C', 'start', '', resolved]);
+    return { ok: true, code: 'STARTED', message: `Started ${resolved}.` };
+  }
+
+  async openUrl(url: string): Promise<OsResult> {
+    if (!/^https?:\/\//i.test(url)) {
+      throw new AleError('BAD_URL', 'Only http and https URLs can be opened.');
+    }
+    if (process.platform !== 'win32') {
+      return {
+        ok: false,
+        code: 'PLATFORM_UNSUPPORTED',
+        message: 'Opening the system browser is available in the Windows app. The page was not launched on screen.',
+      };
+    }
+    await spawnDetached('cmd.exe', ['/C', 'start', '', url]);
+    return { ok: true, code: 'STARTED', message: `Opened ${url} in the default browser.` };
   }
 
   async listWindows(): Promise<OsResult> {

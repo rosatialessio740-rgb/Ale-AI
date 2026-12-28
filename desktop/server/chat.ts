@@ -4,7 +4,7 @@ import type { AttachmentMeta, ChatMessage } from '../shared/types';
 import type { Actor } from './auth';
 import { errorMessage } from './errors';
 import type { ModelMessage } from './models';
-import { guidanceText, looksLikeTask } from './planner';
+import { createPlan, guidanceText, looksLikeTask, planLocally } from './planner';
 import type { AleRuntime } from './runtime';
 import { saveAttachment, type IncomingAttachment } from './uploads';
 
@@ -76,7 +76,25 @@ export async function* handleChat(
   const prompt = [text, ...extracts].filter(Boolean).join('\n\n');
   const availability = await runtime.model.available();
   const modelReady = availability.ok && (availability.provider !== 'ollama' || availability.selectedInstalled);
-  const usePlanner = !modelReady || looksLikeTask(prompt);
+  const langNow = runtime.guardian.language();
+  const localPlan = planLocally(prompt, langNow);
+  let routedSteps = false;
+  if (modelReady && !localPlan?.steps.length && !looksLikeTask(prompt)) {
+    try {
+      const routed = await createPlan({
+        text: prompt,
+        history: [],
+        memory: '',
+        model: runtime.model,
+        guardian: runtime.guardian,
+        signal,
+      });
+      routedSteps = routed.steps.length > 0;
+    } catch {
+      routedSteps = false;
+    }
+  }
+  const usePlanner = !modelReady || looksLikeTask(prompt) || Boolean(localPlan?.steps.length) || routedSteps;
 
   if (usePlanner) {
     runtime.setMascot('thinking');
@@ -110,7 +128,9 @@ export async function* handleChat(
     {
       role: 'system',
       content: [
-        'You are ALE, a friendly personal AI companion. Reply in the user\'s language.',
+        'You are ALE, a friendly personal AI companion with real local tools. Reply in the user\'s language.',
+        'You can open websites, search the web, open Windows apps, manage workspace files, and create documents, spaces, and goals.',
+        'Every action needs user approval in the Always Ask window. Never claim you cannot open sites or use the computer.',
         'You cannot change permissions, guardian settings, or complete purchases.',
         'If you do not know something, say so.',
         memory ? `User memory:\n${memory}` : '',

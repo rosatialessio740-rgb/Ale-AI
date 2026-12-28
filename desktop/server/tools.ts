@@ -7,6 +7,9 @@ import type { AleRuntime } from './runtime';
 import { AleError } from './errors';
 import { buildSvg } from './documents';
 import { extractiveSummary } from './uploads';
+import { searchWeb } from './search';
+import { normalizeWebsite } from './urls';
+import { resolveAppName } from './apps';
 
 export interface ToolPreview {
   actionType: ActionType;
@@ -242,18 +245,49 @@ const tools: ToolDef[] = [
   {
     name: 'browser.open',
     mascot: 'browsing',
-    description: 'Open a web page. args: url',
-    schema: z.object({ url: z.string().url().max(2000) }),
-    preview: (args) => ({
-      actionType: 'browser_navigate',
-      target: String(args.url),
-      files: [],
-      preview: String(args.url),
-      consequences: 'ALE AI opens this page in its isolated browser session.',
-    }),
+    description: 'Open a website by URL, domain, or common name such as youtube. args: url',
+    schema: z.object({ url: z.string().min(1).max(2000) }),
+    preview: (args) => {
+      const url = safeNormalize(String(args.url));
+      return {
+        actionType: 'browser_navigate',
+        target: url,
+        files: [],
+        preview: url,
+        consequences: 'ALE AI loads this page in its browser agent and, on Windows, opens it in the default browser after you approve.',
+      };
+    },
     run: async (args, runtime) => {
       runtime.browser.assertAgentMayAct();
-      return runtime.browser.open(String(args.url));
+      const url = normalizeWebsite(String(args.url));
+      const page = await runtime.browser.open(url);
+      const launched = await runtime.os.openUrl(url);
+      return {
+        url,
+        title: page.title,
+        mode: page.mode,
+        detail: page.detail,
+        excerpt: page.text.slice(0, 500),
+        launchedOnScreen: launched.ok,
+        launchMessage: launched.message,
+      };
+    },
+  },
+  {
+    name: 'web.search',
+    mascot: 'browsing',
+    description: 'Search the web and return real result titles and URLs. args: query',
+    schema: z.object({ query: z.string().min(1).max(300) }),
+    preview: (args) => ({
+      actionType: 'browser_navigate',
+      target: String(args.query),
+      files: [],
+      preview: `Search the web for ${String(args.query)}`,
+      consequences: 'ALE AI sends this search to DuckDuckGo and shows the returned titles and links.',
+    }),
+    run: async (args, runtime) => {
+      const results = await searchWeb(String(args.query), runtimeFetch(runtime));
+      return { query: args.query, results };
     },
   },
   {
@@ -337,13 +371,16 @@ const tools: ToolDef[] = [
     mascot: 'walking',
     description: 'Open an installed application by name. args: name',
     schema: z.object({ name: z.string().min(1).max(60) }),
-    preview: (args) => ({
-      actionType: 'open_app',
-      target: String(args.name),
-      files: [],
-      preview: `Open ${String(args.name)}`,
-      consequences: 'This starts an application on this computer. On non-Windows systems nothing is launched.',
-    }),
+    preview: (args) => {
+      const name = resolveAppName(String(args.name));
+      return {
+        actionType: 'open_app',
+        target: name,
+        files: [],
+        preview: `Open ${name}`,
+        consequences: 'This starts an application on this computer. On non-Windows systems nothing is launched.',
+      };
+    },
     run: async (args, runtime) => runtime.os.openApp(String(args.name)),
   },
   {
@@ -403,4 +440,16 @@ export function localSvgFallback(prompt: string): string {
 
 export function templateFromText(text: string): string | null {
   return matchTemplate(text);
+}
+
+function safeNormalize(raw: string): string {
+  try {
+    return normalizeWebsite(raw);
+  } catch {
+    return raw;
+  }
+}
+
+function runtimeFetch(runtime: AleRuntime): typeof fetch {
+  return runtime.fetchImpl ?? fetch;
 }

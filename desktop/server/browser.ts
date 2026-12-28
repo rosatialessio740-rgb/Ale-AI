@@ -4,6 +4,7 @@ import type { BrowserState } from '../shared/types';
 import type { Bus } from './bus';
 import { AleError, errorMessage } from './errors';
 import { extractiveSummary } from './uploads';
+import { normalizeWebsite } from './urls';
 
 export class BrowserService {
   private state: BrowserState = {
@@ -61,7 +62,7 @@ export class BrowserService {
   }
 
   async open(rawUrl: string): Promise<BrowserState> {
-    const url = assertSafeUrl(rawUrl, this.allowLocal());
+    const url = assertSafeUrl(normalizeWebsite(rawUrl), this.allowLocal());
     this.state.running = true;
     this.state.url = url.toString();
     this.state.detail = 'Opening the page…';

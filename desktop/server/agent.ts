@@ -237,7 +237,8 @@ export class AgentService {
   private report(run: AgentRun): string {
     const lines = run.steps.map((step, index) => {
       const detail = step.error ? ` — ${step.error}` : '';
-      return `${index + 1}. ${step.description} — ${step.status}${detail}`;
+      const result = summarizeResult(step.result);
+      return `${index + 1}. ${step.description} — ${step.status}${detail}${result ? `\n${result}` : ''}`;
     });
     return `Completed work:\n${lines.join('\n')}`;
   }
@@ -255,6 +256,30 @@ function poseForStep(toolPose: MascotState, index: number): MascotState {
 
 function isRetryable(message: string): boolean {
   return /busy|timeout|temporar|ECONNRESET|EAI_AGAIN/i.test(message);
+}
+
+function summarizeResult(result: unknown): string {
+  if (!result) return '';
+  if (typeof result === 'string') return result.slice(0, 800);
+  if (typeof result !== 'object') return '';
+  const value = result as Record<string, unknown>;
+  if (typeof value.url === 'string') {
+    const launch = typeof value.launchMessage === 'string' ? ` ${value.launchMessage}` : '';
+    const title = typeof value.title === 'string' ? ` ${value.title}` : '';
+    return `Opened ${value.url}.${title}${launch}`.trim();
+  }
+  if (Array.isArray(value.results)) {
+    return value.results
+      .slice(0, 5)
+      .map((item) => {
+        const hit = item as { title?: string; url?: string };
+        return `- ${hit.title ?? 'Result'}: ${hit.url ?? ''}`;
+      })
+      .join('\n');
+  }
+  if (typeof value.message === 'string') return value.message;
+  if (typeof value.path === 'string') return `File: ${value.path}`;
+  return '';
 }
 
 function redactResult(result: unknown): unknown {
